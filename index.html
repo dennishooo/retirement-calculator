@@ -16,7 +16,7 @@
         <h1 class="text-3xl font-bold text-gray-800 mb-8">Investment Growth Calculator</h1>
         
         <!-- Parameter Controls -->
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8 p-6 bg-gray-50 rounded-lg">
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-6 mb-8 p-6 bg-gray-50 rounded-lg">
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-2">
                     Initial Capital ($)
@@ -61,6 +61,19 @@
                     class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
             </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">
+                    Target Time (months)
+                </label>
+                <input
+                    type="number"
+                    id="targetTimeFrame"
+                    placeholder="Auto-calculated"
+                    class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <div class="text-xs text-gray-500 mt-1">Leave blank for auto-calculation</div>
+            </div>
         </div>
 
         <!-- Reset Button -->
@@ -70,6 +83,12 @@
                 class="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500"
             >
                 Reset to Defaults
+            </button>
+            <button 
+                id="autoCalculateButton"
+                class="ml-2 px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+                Auto-Calculate Target Time
             </button>
             <span class="ml-2 text-sm text-gray-500">Your settings are automatically saved</span>
         </div>
@@ -86,22 +105,25 @@
                 <table class="min-w-full divide-y divide-gray-200">
                     <thead class="bg-gray-50 sticky top-0">
                         <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Month
                             </th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Date
                             </th>
-                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Total Capital
                             </th>
-                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Contributions
                             </th>
-                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Investment Gains
                             </th>
-                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Required Monthly Return
+                            </th>
+                            <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Progress to Target
                             </th>
                         </tr>
@@ -113,7 +135,7 @@
         </div>
 
         <div class="mt-4 text-sm text-gray-500">
-            Showing monthly projections. Returns are compounded monthly. Green highlighting indicates target achievement.
+            Showing monthly projections. Returns are compounded monthly. "Required Monthly Return" shows what return rate you need from that month onwards to reach your target on time. Green highlighting indicates target achievement.
         </div>
     </div>
 
@@ -126,8 +148,29 @@
             initialCapital: 10000,
             monthlyInput: 500,
             annualReturn: 7,
-            targetCapital: 100000
+            targetCapital: 100000,
+            targetTimeFrame: null // Will be auto-calculated
         };
+
+        // Get current date
+        function getCurrentDate() {
+            return new Date();
+        }
+
+        // Calculate future date from current date plus months
+        function getFutureDate(monthsFromNow) {
+            const currentDate = getCurrentDate();
+            const futureDate = new Date(currentDate);
+            futureDate.setMonth(futureDate.getMonth() + monthsFromNow);
+            return futureDate;
+        }
+
+        // Format date for display
+        function formatDate(date) {
+            const month = months[date.getMonth()];
+            const year = date.getFullYear();
+            return `${month} ${year}`;
+        }
 
         // Load saved values from localStorage or use defaults
         function loadSavedValues() {
@@ -149,7 +192,8 @@
                 initialCapital: parseFloat(document.getElementById('initialCapital').value) || 0,
                 monthlyInput: parseFloat(document.getElementById('monthlyInput').value) || 0,
                 annualReturn: parseFloat(document.getElementById('annualReturn').value) || 0,
-                targetCapital: parseFloat(document.getElementById('targetCapital').value) || 0
+                targetCapital: parseFloat(document.getElementById('targetCapital').value) || 0,
+                targetTimeFrame: parseFloat(document.getElementById('targetTimeFrame').value) || null
             };
             localStorage.setItem('investmentCalculatorParams', JSON.stringify(values));
         }
@@ -160,6 +204,7 @@
             document.getElementById('monthlyInput').value = values.monthlyInput;
             document.getElementById('annualReturn').value = values.annualReturn;
             document.getElementById('targetCapital').value = values.targetCapital;
+            document.getElementById('targetTimeFrame').value = values.targetTimeFrame || '';
         }
 
         // Reset to default values
@@ -167,6 +212,30 @@
             localStorage.removeItem('investmentCalculatorParams');
             setInputValues(defaultValues);
             updateTable();
+        }
+
+        // Auto-calculate target time based on current parameters
+        function autoCalculateTargetTime() {
+            const initialCapital = parseFloat(document.getElementById('initialCapital').value) || 0;
+            const monthlyInput = parseFloat(document.getElementById('monthlyInput').value) || 0;
+            const annualReturn = parseFloat(document.getElementById('annualReturn').value) || 0;
+            const targetCapital = parseFloat(document.getElementById('targetCapital').value) || 0;
+
+            if (!initialCapital || !targetCapital || !annualReturn) {
+                return null;
+            }
+
+            const monthlyReturnRate = annualReturn / 100 / 12;
+            let currentCapital = initialCapital;
+            let month = 0;
+
+            while (month < 600 && currentCapital < targetCapital) {
+                month++;
+                currentCapital += monthlyInput;
+                currentCapital = currentCapital * (1 + monthlyReturnRate);
+            }
+
+            return currentCapital >= targetCapital ? month : null;
         }
 
         function formatCurrency(amount) {
@@ -178,8 +247,41 @@
             }).format(amount);
         }
 
-        function formatMonth(monthOfYear) {
-            return months[monthOfYear - 1];
+        // Calculate required monthly return rate from a given point
+        function calculateRequiredMonthlyReturn(currentCapital, monthlyInput, targetCapital, remainingMonths) {
+            if (remainingMonths <= 0) return 0;
+            if (currentCapital >= targetCapital) return 0;
+
+            // Binary search to find required monthly return rate
+            let low = -0.1;
+            let high = 0.5;
+            let tolerance = 0.000001;
+            let maxIterations = 100;
+            let iterations = 0;
+
+            while (high - low > tolerance && iterations < maxIterations) {
+                iterations++;
+                let mid = (low + high) / 2;
+                let finalAmount = calculateFinalAmountFromPoint(currentCapital, monthlyInput, mid, remainingMonths);
+                
+                if (finalAmount < targetCapital) {
+                    low = mid;
+                } else {
+                    high = mid;
+                }
+            }
+
+            return (low + high) / 2;
+        }
+
+        // Helper function to calculate final amount from a specific starting point
+        function calculateFinalAmountFromPoint(startingCapital, monthlyInput, monthlyRate, months) {
+            let amount = startingCapital;
+            for (let i = 0; i < months; i++) {
+                amount += monthlyInput;
+                amount = amount * (1 + monthlyRate);
+            }
+            return amount;
         }
 
         function calculateProjections() {
@@ -187,6 +289,18 @@
             const monthlyInput = parseFloat(document.getElementById('monthlyInput').value) || 0;
             const annualReturn = parseFloat(document.getElementById('annualReturn').value) || 0;
             const targetCapital = parseFloat(document.getElementById('targetCapital').value) || 0;
+            let targetTimeFrame = parseFloat(document.getElementById('targetTimeFrame').value) || null;
+
+            // Auto-calculate target time if not specified
+            if (!targetTimeFrame) {
+                targetTimeFrame = autoCalculateTargetTime();
+                if (targetTimeFrame) {
+                    document.getElementById('targetTimeFrame').value = targetTimeFrame;
+                    document.getElementById('targetTimeFrame').style.color = '#6B7280'; // Gray color to indicate auto-calculated
+                }
+            } else {
+                document.getElementById('targetTimeFrame').style.color = ''; // Reset to default color
+            }
 
             const monthlyReturnRate = annualReturn / 100 / 12;
             const data = [];
@@ -195,7 +309,10 @@
             let targetReached = false;
             let targetMonth = null;
 
-            while (month < 600 && currentCapital < targetCapital) {
+            // Calculate up to target timeframe or until target is reached
+            const maxMonths = targetTimeFrame > 0 ? targetTimeFrame : 600;
+
+            while (month < maxMonths) {
                 month++;
                 currentCapital += monthlyInput;
                 currentCapital = currentCapital * (1 + monthlyReturnRate);
@@ -205,17 +322,31 @@
                     targetMonth = month;
                 }
 
+                // Calculate required monthly return from this point forward
+                const remainingMonths = targetTimeFrame > 0 ? targetTimeFrame - month : 0;
+                const requiredMonthlyReturn = remainingMonths > 0 ? 
+                    calculateRequiredMonthlyReturn(currentCapital, monthlyInput, targetCapital, remainingMonths) : 0;
+
+                // Calculate the actual date for this month
+                const futureDate = getFutureDate(month);
+
                 data.push({
                     month,
-                    year: Math.floor((month - 1) / 12) + 1,
-                    monthOfYear: ((month - 1) % 12) + 1,
+                    futureDate: futureDate,
                     capital: currentCapital,
                     totalContributions: initialCapital + (monthlyInput * month),
-                    gains: currentCapital - (initialCapital + (monthlyInput * month))
+                    gains: currentCapital - (initialCapital + (monthlyInput * month)),
+                    requiredMonthlyReturn: requiredMonthlyReturn,
+                    remainingMonths: remainingMonths
                 });
+
+                // Stop if we've reached the target and have a target timeframe
+                if (targetReached && targetTimeFrame > 0 && month >= targetTimeFrame) {
+                    break;
+                }
             }
 
-            return { data, targetMonth };
+            return { data, targetMonth, autoCalculatedTime: targetTimeFrame };
         }
 
         function updateTable() {
@@ -224,12 +355,25 @@
             const summary = document.getElementById('summary');
             const summaryText = document.getElementById('summaryText');
             const targetCapital = parseFloat(document.getElementById('targetCapital').value) || 0;
+            const targetTimeFrame = parseFloat(document.getElementById('targetTimeFrame').value) || null;
 
             // Update summary
-            if (projections.targetMonth) {
+            if (projections.targetMonth && targetTimeFrame > 0) {
                 const years = Math.floor(projections.targetMonth / 12);
                 const monthsRemaining = projections.targetMonth % 12;
-                summaryText.textContent = `You will reach your target of ${formatCurrency(targetCapital)} in ${projections.targetMonth} months (${years} years and ${monthsRemaining} months)`;
+                const targetDate = getFutureDate(projections.targetMonth);
+                if (projections.targetMonth <= targetTimeFrame) {
+                    const monthsAhead = targetTimeFrame - projections.targetMonth;
+                    summaryText.textContent = `You will reach your target of ${formatCurrency(targetCapital)} in ${projections.targetMonth} months (${years} years and ${monthsRemaining} months) by ${formatDate(targetDate)}${monthsAhead > 0 ? ` - ${monthsAhead} months ahead of schedule!` : ''}`;
+                } else {
+                    summaryText.textContent = `With current parameters, you will reach your target by ${formatDate(targetDate)}, which is ${projections.targetMonth - targetTimeFrame} months later than your target of ${targetTimeFrame} months.`;
+                }
+                summary.classList.remove('hidden');
+            } else if (projections.targetMonth) {
+                const years = Math.floor(projections.targetMonth / 12);
+                const monthsRemaining = projections.targetMonth % 12;
+                const targetDate = getFutureDate(projections.targetMonth);
+                summaryText.textContent = `You will reach your target of ${formatCurrency(targetCapital)} in ${projections.targetMonth} months (${years} years and ${monthsRemaining} months) by ${formatDate(targetDate)}`;
                 summary.classList.remove('hidden');
             } else {
                 summary.classList.add('hidden');
@@ -240,30 +384,59 @@
             projections.data.forEach((row, index) => {
                 const progressPercentage = (row.capital / targetCapital) * 100;
                 const isTargetReached = row.capital >= targetCapital;
+                const requiredAnnualReturn = ((1 + row.requiredMonthlyReturn) ** 12 - 1) * 100;
+                
+                let requiredReturnDisplay = '-';
+                let requiredReturnClass = 'text-gray-500';
+                
+                if (row.remainingMonths > 0 && !isTargetReached) {
+                    if (requiredAnnualReturn > 100) {
+                        requiredReturnDisplay = 'Impossible';
+                        requiredReturnClass = 'text-red-600';
+                    } else if (requiredAnnualReturn < 0) {
+                        requiredReturnDisplay = 'No return needed';
+                        requiredReturnClass = 'text-green-600';
+                    } else {
+                        requiredReturnDisplay = (row.requiredMonthlyReturn * 100).toFixed(3) + '%';
+                        if (requiredAnnualReturn > 20) {
+                            requiredReturnClass = 'text-red-600';
+                        } else if (requiredAnnualReturn > 10) {
+                            requiredReturnClass = 'text-orange-600';
+                        } else {
+                            requiredReturnClass = 'text-blue-600';
+                        }
+                    }
+                } else if (isTargetReached) {
+                    requiredReturnDisplay = 'Target reached!';
+                    requiredReturnClass = 'text-green-600';
+                }
                 
                 const tr = document.createElement('tr');
                 tr.className = isTargetReached ? 'bg-green-50' : 'hover:bg-gray-50';
                 
                 tr.innerHTML = `
-                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                    <td class="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                         ${row.month}
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        Year ${row.year}, ${formatMonth(row.monthOfYear)}
+                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500">
+                        ${formatDate(row.futureDate)}
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right font-medium">
+                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-900 text-right font-medium">
                         ${formatCurrency(row.capital)}
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-right">
+                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500 text-right">
                         ${formatCurrency(row.totalContributions)}
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm text-right ${row.gains >= 0 ? 'text-green-600' : 'text-red-600'}">
+                    <td class="px-4 py-4 whitespace-nowrap text-sm text-right ${row.gains >= 0 ? 'text-green-600' : 'text-red-600'}">
                         ${formatCurrency(row.gains)}
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-right">
+                    <td class="px-4 py-4 whitespace-nowrap text-sm text-right ${requiredReturnClass} font-medium">
+                        ${requiredReturnDisplay}
+                    </td>
+                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500 text-right">
                         <div class="flex items-center justify-end">
                             <span class="mr-2">${progressPercentage.toFixed(1)}%</span>
-                            <div class="w-16 bg-gray-200 rounded-full h-2">
+                            <div class="w-12 bg-gray-200 rounded-full h-2">
                                 <div class="progress-bar h-2 rounded-full ${isTargetReached ? 'bg-green-500' : 'bg-blue-500'}" 
                                      style="width: ${Math.min(progressPercentage, 100)}%"></div>
                             </div>
@@ -289,7 +462,14 @@
             document.getElementById('monthlyInput').addEventListener('input', updateTable);
             document.getElementById('annualReturn').addEventListener('input', updateTable);
             document.getElementById('targetCapital').addEventListener('input', updateTable);
+            document.getElementById('targetTimeFrame').addEventListener('input', updateTable);
             document.getElementById('resetButton').addEventListener('click', resetToDefaults);
+            
+            // Auto-calculate button
+            document.getElementById('autoCalculateButton').addEventListener('click', () => {
+                document.getElementById('targetTimeFrame').value = '';
+                updateTable();
+            });
 
             // Initial calculation
             updateTable();
