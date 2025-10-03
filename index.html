@@ -118,6 +118,9 @@
                                 Contributions
                             </th>
                             <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Monthly Return
+                            </th>
+                            <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Investment Gains
                             </th>
                             <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -135,7 +138,7 @@
         </div>
 
         <div class="mt-4 text-sm text-gray-500">
-            Showing monthly projections. Returns are compounded monthly. "Required Monthly Return" shows what return rate you need from that month onwards to reach your target on time. Green highlighting indicates target achievement.
+            Showing monthly projections. Returns are compounded monthly. "Monthly Return" shows the dollar amount gained from investments that month. "Required Monthly Return" shows what return rate you need from that month onwards to reach your target on time. Green highlighting indicates target achievement.
         </div>
     </div>
 
@@ -314,8 +317,9 @@
 
             while (month < maxMonths) {
                 month++;
-                currentCapital += monthlyInput;
-                currentCapital = currentCapital * (1 + monthlyReturnRate);
+                const capitalBeforeReturn = currentCapital + monthlyInput;
+                const monthlyReturnAmount = capitalBeforeReturn * monthlyReturnRate;
+                currentCapital = capitalBeforeReturn + monthlyReturnAmount;
                 
                 if (!targetReached && currentCapital >= targetCapital) {
                     targetReached = true;
@@ -335,6 +339,7 @@
                     futureDate: futureDate,
                     capital: currentCapital,
                     totalContributions: initialCapital + (monthlyInput * month),
+                    monthlyReturn: monthlyReturnAmount,
                     gains: currentCapital - (initialCapital + (monthlyInput * month)),
                     requiredMonthlyReturn: requiredMonthlyReturn,
                     remainingMonths: remainingMonths
@@ -426,6 +431,9 @@
                     </td>
                     <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500 text-right">
                         ${formatCurrency(row.totalContributions)}
+                    </td>
+                    <td class="px-4 py-4 whitespace-nowrap text-sm text-right ${row.monthlyReturn >= 0 ? 'text-green-600' : 'text-red-600'}">
+                        ${formatCurrency(row.monthlyReturn)}
                     </td>
                     <td class="px-4 py-4 whitespace-nowrap text-sm text-right ${row.gains >= 0 ? 'text-green-600' : 'text-red-600'}">
                         ${formatCurrency(row.gains)}
